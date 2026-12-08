@@ -1,0 +1,32 @@
+
+== QB == big losers 11,830  $-301,227
+  jump-caused (perp>=$8 against in 2s): n=1,814 ($-46,422, 15.4%)
+  jump>=$12: n=1,100 ($-28,158, 9.3%)
+  NON-jump big-loss $: $-254,804 (10,016 fills)
+  [jump>=8] n=1,814  warn-2s hard 38.5% | hard2s∪5s 54.5% | $ covered(2s) 38.9% | $(2s∪5s) 54.1%
+  [non-jump] n=10,016  warn-2s hard 25.1% | hard2s∪5s 43.3% | $ covered(2s) 24.3% | $(2s∪5s) 42.0%
+
+== Emos == big losers 6,526  $-127,909
+  jump-caused (perp>=$8 against in 2s): n=1,073 ($-20,336, 15.9%)
+  jump>=$12: n=709 ($-13,275, 10.4%)
+  NON-jump big-loss $: $-107,573 (5,453 fills)
+  [jump>=8] n=1,073  warn-2s hard 34.0% | hard2s∪5s 46.8% | $ covered(2s) 35.0% | $(2s∪5s) 48.4%
+  [non-jump] n=5,453  warn-2s hard 23.3% | hard2s∪5s 39.3% | $ covered(2s) 23.6% | $(2s∪5s) 39.4%
+
+== c564 == big losers 23  $-721
+  jump-caused (perp>=$8 against in 2s): n=2 ($-74, 10.3%)
+  jump>=$12: n=1 ($-12, 1.6%)
+  NON-jump big-loss $: $-647 (21 fills)
+  [jump>=8] n=2  warn-2s hard 50.0% | hard2s∪5s 50.0% | $ covered(2s) 84.3% | $(2s∪5s) 84.3%
+  [non-jump] n=21  warn-2s hard 33.3% | hard2s∪5s 47.6% | $ covered(2s) 26.6% | $(2s∪5s) 39.6%
+
+== 3872 == big losers 3  $-36
+  jump-caused (perp>=$8 against in 2s): n=0 ($0, -0.0%)
+  jump>=$12: n=0 ($0, -0.0%)
+  NON-jump big-loss $: $-36 (3 fills)
+  [non-jump] n=3  warn-2s hard 0.0% | hard2s∪5s 100.0% | $ covered(2s) -0.0% | $(2s∪5s) 100.0%
+
+QB perp_fwd_against (against-dir max move in 2s after fill):
+  all fills    n=214,915 p50=+0.0 p75=+2.6 p90=+9.1 P(>=8)=11.7% P(>=12)=6.6%
+  loss<=-$10   n=11,830 p50=+0.0 p75=+4.4 p90=+11.3 P(>=8)=15.3% P(>=12)=9.3%
+  profit>=$10  n=10,273 p50=+0.0 p75=+1.5 p90=+7.9 P(>=8)=9.9% P(>=12)=5.5%

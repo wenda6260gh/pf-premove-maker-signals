@@ -1,0 +1,83 @@
+fills total (in-slot): 329861
+
+================ 3872 ================
+fills 178 | shares 6,237 | 10s-mark PnL $613
+losing fills: 52 (29.2%) | their $: $-97
+big losers (<=-$10): 3 | their $: $-36
+  [all losers] hard-signal warn: 0.0% | soft-only: 1.9% | none: 98.1%
+    avoidable $ (hard warn): $0 / total $-97 = -0.0%
+    avoidable $ (hard+soft): $-0 = 0.2%
+  [big losers] hard-signal warn: 0.0% | soft-only: 0.0% | none: 100.0%
+    avoidable $ (hard warn): $0 / total $-36 = -0.0%
+    avoidable $ (hard+soft): $0 = -0.0%
+  [big losers] per-signal matching-warn coverage:
+    micro06 : 0.0%  ($0)
+    micro15 : 0.0%  ($0)
+    sprx3   : 0.0%  ($0)
+    obiflip : 0.0%  ($0)
+    drain30 : 0.0%  ($0)
+    okx500  : 0.0%  ($0)
+
+================ Emos ================
+fills 112,262 | shares 2,950,478 | 10s-mark PnL $-61,154
+losing fills: 64,775 (57.7%) | their $: $-234,156
+big losers (<=-$10): 6,526 | their $: $-127,909
+  [all losers] hard-signal warn: 0.1% | soft-only: 25.5% | none: 74.3%
+    avoidable $ (hard warn): $-324 / total $-234,156 = 0.1%
+    avoidable $ (hard+soft): $-58,952 = 25.2%
+  [big losers] hard-signal warn: 0.1% | soft-only: 25.0% | none: 74.9%
+    avoidable $ (hard warn): $-158 / total $-127,909 = 0.1%
+    avoidable $ (hard+soft): $-32,502 = 25.4%
+  [big losers] per-signal matching-warn coverage:
+    micro06 : 0.1%  ($-90)
+    micro15 : 0.0%  ($-44)
+    sprx3   : 0.1%  ($-158)
+    obiflip : 7.4%  ($-9,541)
+    drain30 : 23.9%  ($-30,973)
+    okx500  : 0.8%  ($-1,000)
+
+================ QB ================
+fills 214,915 | shares 6,114,869 | 10s-mark PnL $-60,031
+losing fills: 102,697 (47.8%) | their $: $-462,882
+big losers (<=-$10): 11,830 | their $: $-301,227
+  [all losers] hard-signal warn: 0.1% | soft-only: 26.9% | none: 73.0%
+    avoidable $ (hard warn): $-397 / total $-462,882 = 0.1%
+    avoidable $ (hard+soft): $-122,846 = 26.5%
+  [big losers] hard-signal warn: 0.1% | soft-only: 27.1% | none: 72.8%
+    avoidable $ (hard warn): $-291 / total $-301,227 = 0.1%
+    avoidable $ (hard+soft): $-79,936 = 26.5%
+  [big losers] per-signal matching-warn coverage:
+    micro06 : 0.0%  ($-150)
+    micro15 : 0.0%  ($-150)
+    sprx3   : 0.1%  ($-291)
+    obiflip : 8.7%  ($-25,510)
+    drain30 : 26.1%  ($-76,974)
+    okx500  : 0.7%  ($-1,920)
+
+================ c564 ================
+fills 2,506 | shares 38,299 | 10s-mark PnL $465
+losing fills: 1,236 (49.3%) | their $: $-2,044
+big losers (<=-$10): 23 | their $: $-721
+  [all losers] hard-signal warn: 0.0% | soft-only: 26.9% | none: 73.1%
+    avoidable $ (hard warn): $0 / total $-2,044 = -0.0%
+    avoidable $ (hard+soft): $-551 = 26.9%
+  [big losers] hard-signal warn: 0.0% | soft-only: 34.8% | none: 65.2%
+    avoidable $ (hard warn): $0 / total $-721 = -0.0%
+    avoidable $ (hard+soft): $-235 = 32.5%
+  [big losers] per-signal matching-warn coverage:
+    micro06 : 0.0%  ($0)
+    micro15 : 0.0%  ($0)
+    sprx3   : 0.0%  ($0)
+    obiflip : 8.7%  ($-125)
+    drain30 : 30.4%  ($-173)
+    okx500  : 0.0%  ($0)
+
+==== loss by slot age (all makers) ====
+            fills           pnl        bigloss
+agebin                                        
+(5, 30]     32511 -15807.774076  -33608.389011
+(30, 60]    40874 -12095.631031  -39428.584940
+(60, 120]   75350 -19425.590316  -67982.747340
+(120, 180]  73855 -16423.795929  -72310.379996
+(180, 240]  71970 -34666.656264 -120018.930766
+(240, 289]  35301 -21687.614825  -96544.134170

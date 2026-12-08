@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PF 5m 做市防御信号全景 · Pre-move Study 终局报告</title>
+<style>
+:root{--bg:#0f1419;--card:#1a2230;--ink:#e6e9ef;--mut:#8b95a7;--line:#2a3547;--gold:#f0b429;--blue:#4da3ff;--red:#ff6b6b;--green:#51cf8a;--purple:#b197fc;--gray:#adb5bd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",Roboto,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 22px 80px}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:20px;margin:42px 0 12px;padding-top:14px;border-top:2px solid var(--line)}
+h3{font-size:16.5px;margin:26px 0 8px;color:var(--blue)}
+.sub{color:var(--mut);font-size:13.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:13.2px;margin:10px 0}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:right}
+th{background:#222c3d;color:#cdd6e4;font-weight:600}
+td:first-child,th:first-child{text-align:left}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:700;vertical-align:middle}
+.b-star{background:#3d3013;color:var(--gold);border:1px solid var(--gold)}
+.b-t2{background:#12293d;color:var(--blue);border:1px solid var(--blue)}
+.b-weak{background:#232a35;color:var(--gray);border:1px solid var(--gray)}
+.b-dead{background:#3a1a1a;color:var(--red);border:1px solid var(--red)}
+.b-anti{background:#2a1f3d;color:var(--purple);border:1px solid var(--purple)}
+.b-art{background:#101010;color:#ff9f43;border:1px solid #ff9f43}
+.b-good{background:#12352a;color:var(--green);border:1px solid var(--green)}
+.sig{border-left:3px solid var(--blue);padding:2px 0 2px 12px;margin:18px 0}
+.sig h4{margin:0 0 4px;font-size:14.5px}
+.sig .def{font-family:Consolas,monospace;font-size:12.5px;color:#9fd0ff;background:#111826;padding:6px 10px;border-radius:6px;margin:6px 0;overflow-x:auto;white-space:nowrap}
+.kv{color:var(--mut);font-size:13px}
+.kv b{color:var(--ink)}
+.big{font-size:17px;font-weight:700}
+.warn{background:#2a2113;border:1px solid #6b5518;border-radius:8px;padding:10px 14px;color:#ffd97a;font-size:13.5px;margin:12px 0}
+.toc{columns:2;font-size:13.5px}
+.toc a{color:var(--blue);text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+footer{color:var(--mut);font-size:12.5px;margin-top:60px;border-top:1px solid var(--line);padding-top:14px}
+code{background:#111826;padding:1px 5px;border-radius:4px;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>PF BTC 5m 做市防御信号全景研究</h1>
+<div class="sub">Pre-move Study · 终局汇总报告 · 2026-12-08 · 数据 2026-11-24 ~ 12-07（13 天，剔 11/23 缺文件）· Polymarket BTC up/down 5m 市场 · 配套代码与数据见 GitHub 仓库 <code>pf-premove-maker-signals</code></div>
+
+<div class="card">
+<b>一句话结论：</b>CEX（BN/OKX）侧的跳跃预警信号是<b>真实且样本外稳定</b>的——microprice 偏离 12-30 倍提升、spread 放宽 8-15 倍、5-10s 反转 8-33 倍、Hawkes 爆发 7-13 倍（唯一全 regime 存活的流量信号），分层叠加后结构在 holdout 不衰减。但换算成 PnL：以"跳过被预警成交"的反事实计量，<b>净节省每天仅 ~$0.05k（选择性）~ $1.8k（毛毯式，对 QB 每天 -$5.2k~-8.2k 的流血），毛节省的 ~89% 被机会成本吃掉</b>。根因：逆选全住在 5% 的尾部大亏单里（-0.27/股 vs 全部成交 -0.008/股），信号在近单粒度区分不了好坏单；且信号主战场（≥$12 jump）覆盖不到 QB 84.6% 的流血来源（sub-$12 渐进漂移）。与 queue-race 终局报告的判决互洽：<b>盘中逆选是结构性的，更快的逃跑式防御边际收益≈0%；唯一出路是没有信息的地方（盘前锁对）</b>。
+</div>
+
+<h2 id="toc">目录</h2>
+<div class="card toc">
+<a href="#method">1. 数据与方法（对齐 / 质量 / 评估框架）</a><br>
+<a href="#events">2. 正向事件研究（2026-12-01, 616 事件）</a><br>
+<a href="#reverse">3. 反向口径：基率与 regime</a><br>
+<a href="#book">4. 信号总账 A：盘口微观结构</a><br>
+<a href="#flow">5. 信号总账 B：成交流 / Hawkes</a><br>
+<a href="#mom">6. 信号总账 C：动量 / 反转 / 价差</a><br>
+<a href="#obi">7. 信号总账 D：OBI 家族（跨所）</a><br>
+<a href="#pf">8. 信号总账 E：PF 侧信号</a><br>
+<a href="#cond">9. 信号总账 F：时间条件（时间段 / slot 内时间）</a><br>
+<a href="#stack">10. 分层防御栈与样本内外验证</a><br>
+<a href="#pnl">11. PnL 反事实回测（含单边跳过）</a><br>
+<a href="#forensic">12. 逐笔取证：QB 流血解剖（前置研究）</a><br>
+<a href="#verdict">13. 总判决与部署建议</a><br>
+<a href="#repro">14. 复现与产物索引</a>
+</div>
+
+<h2 id="method">1. 数据与方法</h2>
+
+<h3>1.1 数据流与时钟对齐</h3>
+<table>
+<tr><th>流</th><th>源</th><th>时间戳语义</th><th>对齐到 perp 时钟</th></tr>
+<tr><td>BN BTCUSDT 永续 5 档</td><td>Mac ~/trading/data/raw/perp/</td><td>交易所 E</td><td>基准（0）</td></tr>
+<tr><td>BN 现货 5 档</td><td>同上</td><td>Mac 本地（bookTicker 无 E/T）</td><td><b>+50ms</b>（xcorr 0.41 vs 未对齐 0.18）</td></tr>
+<tr><td>OKX BTC-USDT-SWAP 5 档</td><td>同上</td><td>OKX ts</td><td>0（方法对照，xcorr&gt;0.9）</td></tr>
+<tr><td>OKX swap 逐笔成交</td><td>同上</td><td>OKX ts</td><td>0</td></tr>
+<tr><td>PF 5m obi+trades</td><td>~/trading/data/raw/updown/</td><td>PM CLOB 服务器 ts</td><td><b>+550ms</b></td></tr>
+<tr><td>PF 链上 fills（带地址）</td><td>/Volumes/ARCHIVE/scratch/obi_tlx/fills</td><td>BSC 块时间（1s 粒度）</td><td>按 slot 实测 lag（corr≥0.5）+ 0.55s</td></tr>
+</table>
+<p class="kv">实测 PF 盘口对 BN 事件反应中位 <b>538ms / p90 1646ms</b>（n=368，speedbump+传播）。PF 5 档全深度 books25 为独立流，验证与 PF obi 同钟。</p>
+
+<h3>1.2 数据质量（本研究的重要副产物）</h3>
+<div class="warn">⚠️ <b>gl() 前向填充禁令</b>：BN depth recorder 有 ~70% 重复时间戳（同毫秒多行），按"每 200ms 桶是否有行"做覆盖过滤无法发现"行在但值死"。正确做法：每个 100ms bin 计算<b>新鲜度 = bin 时间 − 最后一条 perp 行时间，&gt;3s 记 NaN 整体剔除</b>。11-27 / 12-03 / 12-04 / 12-05 / 12-06 / 12-07 存在整块掉线（gap 最长 8h，bin 存活率 42%-87%），掉线区块被剔除后其余天数全部保留。此前"12-03 盘口冻结 8 小时"的判断是填充假象，已修正。</div>
+<ul>
+<li><b>按小时的效果表不可用</b>：keep 过滤以 perp 为准，各小时混入的"干净天"子集不同，quiet 基率的小时差异（0.16%~2.9%）是覆盖率差异不是市场结构。曾出现 14-16 UTC OBI 信号 8-16x 的"lift"，实为近零基率伪影。唯一稳的会话级结论：sprx3 四个时段全部为正（4.6-7.3x）。</li>
+<li>BN perp 的 <b>L2-L5 深度列是 artifact</b>（recorder 存部分更新，未变档=0）：l3ratio/l3drain/wallpull/obi5 等信号全部作废；perp ti_30s/ti_300s 全零（无 trade feed）。OKX book 的 obi_l5 与 obi_l1 逐位相同（该 recorder 无增量）。BN 现货/OKX/PF 流无此问题。</li>
+</ul>
+
+<h3>1.3 评估框架（全部信号统一口径）</h3>
+<ul>
+<li><b>靶子</b>：BN 永续 mid 在未来 2s（20 个 100ms bin）内的最大同向移动 ≥ <b>$12</b> / <b>$20</b>（另有 $8 档）。精度 = 警报后 2s 内达标比例；提升 = 精度 / 基率。</li>
+<li><b>Regime</b>：quiet = 回溯 60s RV 低于当日中位（基率 $12: 1.5%，$20: 0.20%）；all-regime 基率 $12: 11.4%，$20: 3.8%。<b>regime 是一切</b>：同一信号在 all-regime 的提升普遍只有 quiet 的 1/3，个别反指。</li>
+<li><b>警报化</b>：信号非零后 5s（50 bin）抑制期，每日分位数阈值（可跨天比较，天然自适应），按日聚类评估；DEV=11/24-11/30（7 天），HOLDOUT=12/01-12/07（7 天）——分位数阈值与 quiet 定义按日相对，样本外检验的对象是<b>分层结构与窗口选择</b>。</li>
+<li>对于 maker 防护更相关的<b>全方向口径</b>（双边撤单）：max|move| 不论方向。</li>
+</ul>
+
+<h2 id="events">2. 正向事件研究（2026-12-01，616 个 perp ≥$12/1s 事件）</h2>
+<p class="kv">对齐后的事件命中率（2s 前窗，方向对齐）vs 基线：</p>
+<table>
+<tr><th>预警特征（事件前 0.5-2s）</th><th>命中率</th><th>基线</th><th>Δ</th><th>判定</th></tr>
+<tr><td>perp L1 移动侧 drain&gt;10%（卖一量被吃/撤 &gt;10%）</td><td class="num"><b>73%</b></td><td class="num">39%</td><td class="num">+34</td><td><span class="badge b-star">强</span></td></tr>
+<tr><td>spot L1 drain&gt;10%</td><td class="num"><b>72%</b></td><td class="num">35%</td><td class="num">+38</td><td><span class="badge b-star">强</span></td></tr>
+<tr><td>OKX taker 净流入&gt;0（2s）</td><td class="num"><b>79%</b></td><td class="num">48%</td><td class="num">+31</td><td><span class="badge b-star">强</span></td></tr>
+<tr><td>OKX 净流入&gt;200 BTC（2s）</td><td class="num">34%</td><td class="num">7%</td><td class="num">+27</td><td><span class="badge b-t2">中</span></td></tr>
+<tr><td>perp/spot obi_l1&gt;0 @-50ms</td><td class="num">53/47%</td><td class="num">47/43%</td><td class="num">+6</td><td><span class="badge b-weak">弱</span></td></tr>
+<tr><td>PF up-mid 偏离&gt;0.5¢ / PF flow&gt;0</td><td class="num">29% / 45%</td><td class="num">27% / 41%</td><td class="num">+2/+4</td><td><span class="badge b-dead">无效</span></td></tr>
+<tr><td>PF obi_up&gt;0 @-50ms</td><td class="num">55%</td><td class="num">46%</td><td class="num">+9</td><td><span class="badge b-weak">最弱正</span></td></tr>
+<tr><td>books25 Up L1 drain&gt;10%</td><td class="num">58%</td><td class="num">48%</td><td class="num">+10</td><td><span class="badge b-weak">弱</span></td></tr>
+</table>
+<p class="kv">冷启动子样本（n=511）结论不变（perp drain 75%，OKX flow 81%）。<b>大事件（≥$20, n=35）无簿预警（sidedrain 46%，新闻型跳变）；OKX flow 仍 77%</b>。结论：预警活在 CEX 簿和流上，PF 自己的盘滞后 0.55s 什么也看不到。</p>
+
+<h2 id="reverse">3. 反向口径：基率与 regime（14 天）</h2>
+<p class="kv">从"任意 bin → 未来 2s 出大动"的基率出发：P(≥$8)=21.3%，P(≥$12)=11.4%，P(≥$20)=3.8%（all-regime）。quiet regime 下掉到 1.5% / 0.20%。</p>
+<ul>
+<li><b>简单信号绝对精度低</b>（all-regime 提升普遍 ~1.3x）；regime 决定一切。</li>
+<li>安静市最优组合 d30f500ti（perp&amp;spot drain≥30% + OKX |flow|≥500 + ti 同向）：57 次/天，prec12 6.9%（4.6x），prec20 0.85%（4.2x），中位同向移动 $1.7，半衰期 ~0.6s。</li>
+<li><b>高波动市 drain 单独使用反指</b>（9.6% &lt; 11.4% 基线——在 post-move 扰动里乱触发）。</li>
+<li>持续性要求（连续 3 bin）反而更差（入场迟）。</li>
+</ul>
+
+<h2 id="book">4. 信号总账 A：盘口微观结构（BN 永续簿，100ms）</h2>
+
+<div class="sig"><h4>micro_abs — microprice 绝对偏离 <span class="badge b-star">STAR</span></h4>
+<div class="def">micro = (ask·bid_sz + bid·ask_sz)/(bid_sz+ask_sz) − mid；警报当 |micro| ≥ $0.6 / $1.0 / $1.5（绝对美元，非 spread 相对）</div>
+<p class="kv"><b>动机</b>：盘口两侧挂单量不对称时，"公平价"已偏离 mid，mid 即将跟随。<b>参数</b>：绝对阈值 $0.6-1.5（当日 spread 中位 ~$0.1-0.2，即 5-10 倍 spread）。</p>
+<table><tr><th>regime</th><th>警报/天</th><th>prec12</th><th>lift12</th><th>prec20</th><th>lift20</th></tr>
+<tr><td>quiet</td><td class="num">7-28</td><td class="num">12-15%</td><td class="num"><b>8-10x</b></td><td class="num">4.3-6.9%</td><td class="num"><b>20-34x</b></td></tr>
+<tr><td>all</td><td class="num">~70-140</td><td class="num">46%</td><td class="num">4.0x</td><td class="num">29.7%</td><td class="num">7.9x</td></tr></table>
+<p class="kv"><b>要点</b>：必须带绝对地板（≥$0.3 或当日 spread 倍数），纯 spread 相对版是噪声。全方向口径（any_micro1）quiet 17.8%/$12（12.0x）、5.7%/$20（29.7x）。与 sprx3 共燃 Jaccard ≈0.00-0.05，<b>完全独立</b>。 Maker 用途：micro≥$1 直接全撤。13-14 天全部为正。</p></div>
+
+<div class="sig"><h4>sprx3 — spread 放宽 ≥3×当日中位 <span class="badge b-star">STAR</span></h4>
+<div class="def">警报当 spread ≥ 3 × 当日 spread 中位（方向取 obi_l1 符号）</div>
+<p class="kv"><b>动机</b>：jump 前做市商集体拉宽/撤单，spread 变宽本身就是"有大事"的群信号。</p>
+<table><tr><th>regime</th><th>警报/天</th><th>prec12</th><th>lift12</th><th>prec20</th><th>lift20</th></tr>
+<tr><td>quiet</td><td class="num">142</td><td class="num">13.4%</td><td class="num"><b>8.9x</b></td><td class="num">3.2%</td><td class="num"><b>15.7x</b></td></tr>
+<tr><td>all</td><td class="num">807</td><td class="num">31.4%</td><td class="num">2.8x</td><td class="num">15.5%</td><td class="num">4.1x</td></tr></table>
+<p class="kv"><b>要点</b>：<b>唯一在 all-regime 同样有效的簿信号</b>；逐日最差也有 22.6% vs 基线 11.4%（≥3.7x）；四会话全部 4.6-7.3x。反向（fade 放宽方向）无效。全方向口径 quiet 12.5%（8.4x）/ 2.9%（15.0x）。</p></div>
+
+<div class="sig"><h4>p_drain30 — L1 移动侧存量下降 ≥30%（2s） <span class="badge b-t2">Tier2</span></h4>
+<div class="def">drain = (q[t−2s] − q[t]) / q[t−2s]，对 ask（向上跳）或 bid（向下跳）；警报当 ≥30%</div>
+<p class="kv"><b>动机</b>：jump 前移动侧 L1 被吃/撤。quiet 5,113 次/天，prec12 4.5%（3.0x），prec20 0.78%（3.9x）。<b>高波动 regime 反指</b>（9.6% &lt; 11.4% 基线）——只在 quiet 用。事件研究中事件前命中率 73%，是反应最快的簿信号之一。全方向 6.6%（4.4x）/1.1%（5.6x）。</p></div>
+
+<div class="sig"><h4>obiflip — obi_l1 在 2s 内穿越 ±0.2 <span class="badge b-t2">Tier2（高预算）</span></h4>
+<div class="def">警报当 obi_l1 从 ≤−0.2 升至 ≥0.2（或反向）</div>
+<p class="kv"><b>动机</b>：簿压力瞬间翻面。quiet 3,116 次/天，prec12 5.5%（3.6x），prec20 1.0%（5.0x）。量大、软信号；与 drain30 共燃 J 0.29-0.32（部分冗余）。全方向 7.1%（4.8x）/1.1%（5.9x）。</p></div>
+
+<div class="sig"><h4>p_obimom — obi_l1 变化率（2s 内 ±0.4） <span class="badge b-anti">条件有效</span></h4>
+<div class="def">pob1[t] − pob1[t−2s] ≥ +0.4（或 ≤−0.4）</div>
+<p class="kv">quiet 4,646 次/天，prec12 4.6%（3.1x）/prec20 0.85%（4.2x）；<b>all-regime 0.88x 反指</b>（在 post-move 扰动里乱触发）。只配在 quiet 用。反向（fade）1.46x/1.87x，不可逆向。</p></div>
+
+<div class="sig"><h4>p_obi30 / p_obi50 — perp obi_l1 极端门 ±0.3/±0.5 <span class="badge b-weak">WEAK</span></h4>
+<div class="def">警报当 |obi_l1| ≥ 0.3 / 0.5</div>
+<p class="kv">quiet 提升仅 1.5-1.9x（prec12 2.8%）；<b>反向同样 ≤1.05x——不是可逆向，就是弱</b>。queue-race 报告"OBI 0.8 极端门是摆设"在本口径复现。事件研究中 @-50ms 仅 53% vs 47%（弱）。</p></div>
+
+<div class="sig"><h4>p_obi5_30 / l3ratio / l3drain20 / wallpull — 深度档信号 <span class="badge b-art">ARTIFACT 作废</span></h4>
+<div class="def">基于 perp L2-L5 量（obi_l5、bid2/3、ask2/3 求和等）</div>
+<p class="kv"><b>BN perp depth recorder 只存变化档，未变档=0</b>，深度相关列全部失真（obi5==obi1 同因）。曾挖到"不错"的 lift 全是数据假象。OKX book 的 obi_l5 同样与 obi_l1 逐位相同（无增量）。<b>教训：用任何 recorder 的派生列前先验证其更新语义。</b></p></div>
+
+<h2 id="flow">5. 信号总账 B：成交流 / Hawkes（OKX 逐笔成交为主）</h2>
+
+<div class="sig"><h4>hk_burst — Hawkes 双边强度爆发 <span class="badge b-star">STAR（流量类唯一）</span></h4>
+<div class="def">λ_buy/λ_sell = 成交额的指数核递归（τ=2s，ewm 近似）；警报当 λ_buy+λ_sell ≥ 当日 99.5% 分位</div>
+<p class="kv"><b>动机</b>：扫单成串来（自激励点过程）。quiet 56 次/天：prec12 5.4%（3.6x），prec20 1.72%（8.5x）。<b>正反向几乎一样好（rev 8.7x vs fwd 8.5x）→ 不平衡符号不提供方向，"爆发"本身就是信号</b>。全 regime 有效：all-regime prec12 42.0%（3.5x）/prec20 27.2%（6.8x）——<b>唯一在高波动市存活的流量信号</b>（对照 drain30 all-regime 反指）。全方向 quiet 9.9%（6.7x）/2.4%（12.6x）。分层栈中相对 T1+T2 的增量警报 9-14 次/天，增量 lift12 4.8-9.1x。</p></div>
+
+<div class="sig"><h4>hk_imb2 / hk_imb10 — Hawkes 不平衡强度 <span class="badge b-t2">Tier2</span></h4>
+<div class="def">警报当 |λ_buy − λ_sell| ≥ 99.5% 分位（τ=2s / 10s）</div>
+<p class="kv">hk_imb2：147 次/天，3.2x/7.8x；hk_imb10：61 次/天，3.0x/7.8x。方向有内容（fwd 3.2x vs rev 2.4x）但弱。流量信号的"方向折价"代表。</p></div>
+
+<div class="sig"><h4>hk_accel — 不平衡加速度 <span class="badge b-t2">Tier2</span></h4>
+<div class="def">(λ_imb[t] − λ_imb[t−2s]) ≥ 99.5% 分位</div>
+<p class="kv">132 次/天，quiet 3.3x/8.4x；all-regime 2.0x/3.7x。与 hk_burst 共燃低（J≈0.03-0.09）。</p></div>
+
+<div class="sig"><h4>o_flow2s500 / o_flow5s300 / o_flow10s500 — 净额流阈值 <span class="badge b-weak">WEAK</span></h4>
+<div class="def">OKX 2s/5s/10s 净主动成交量 ≥ 500/300/500 BTC</div>
+<p class="kv">单独使用仅 1.4-1.9x（quiet lift20 1.03-1.24x，实质无效）。事件研究里"流&gt;0"命中率 79% 是<b>方向对齐的事后口径</b>，事前阈值化后大部分预测力消失——方向宽松时强、阈值化后弱的代表。</p></div>
+
+<div class="sig"><h4>o_bigprint — 大单打印（≥100 BTC，10s 窗） <span class="badge b-weak">WEAK</span></h4>
+<p class="kv"> quiet 提升 ~1.5x 以下。大单打在跳跃进行中而非之前。</p></div>
+
+<div class="sig"><h4>o_ratio10 — 买方占比 ≥70%（10s 总成交流 ≥200 BTC） <span class="badge b-weak">WEAK</span></h4><p class="kv">~1.5x，与净额流同源，无增量。</p></div>
+
+<div class="sig"><h4>o_vpin30 — 毒单率（|net30|/tot30 ≥ 0.5 且总量 ≥300） <span class="badge b-weak">WEAK</span></h4><p class="kv">~1.4x。</p></div>
+
+<div class="sig"><h4>o_cnt5s — 5s 笔数爆发（≥99.5% 分位） <span class="badge b-anti">ANTI</span></h4>
+<p class="kv">笔数（非金额）爆发在 post-move 扰动中最常见，all-regime 反指；金额加权版（hk_burst）才有效。<b>量级比笔数信息量大的实证</b>。</p></div>
+
+<div class="sig"><h4>o_accel — 净额加速度 <span class="badge b-weak">WEAK</span></h4><p class="kv">1.5-1.9x，被 hk_accel 全面支配。</p></div>
+
+<div class="sig"><h4>k_ti30 — OKX book 自带 ti_30s 极端 <span class="badge b-dead">DEAD（曾报反向，已撤回）</span></h4>
+<div class="def">OKX 推送的 30s 成交不平衡 ∈[−1,1]；警报当 |ti| ≥ 99% 分位，方向=ti 符号</div>
+<p class="kv">正向 quiet lift20 仅 1.03x（死）。初报"反向 2.8x"——逐日检验 lift12 在 0.39-4.54 之间乱跳、靠 12/05 一天扛均值，<b>撤回，是噪声不是 contrarian</b>。教训：分日稳定性（lift12_min）比合并均值重要。</p></div>
+
+<h2 id="mom">6. 信号总账 C：动量 / 反转 / lead-lag（本研究新发现的家族）</h2>
+
+<div class="sig"><h4>r5_rev / r10_rev — 5s/10s 急动反转 <span class="badge b-star">STAR（本轮最大新发现）</span></h4>
+<div class="def">r_k = mid[t] − mid[t−k]；警报当 |r_k| ≥ 当日 1% 分位，<b>方向取 −sign(r_k)（赌回抽）</b></div>
+<p class="kv"><b>动机</b>：清算/止损踩踏后的 snap-back。queue-race 报告 ridge taker 特征含 BN r1/5/10，此前未在 pre-move 框架测过。</p>
+<table><tr><th>信号</th><th>警报/天</th><th>prec12</th><th>lift12</th><th>prec20</th><th>lift20</th><th>逐日稳定性</th></tr>
+<tr><td>r5_rev</td><td class="num">61</td><td class="num">11.9%</td><td class="num"><b>7.9x</b></td><td class="num">5.1%</td><td class="num"><b>25.0x</b></td><td>lift12_min 3.07 ✓</td></tr>
+<tr><td>r10_rev</td><td class="num">39</td><td class="num">14.4%</td><td class="num"><b>9.6x</b></td><td class="num">6.8%</td><td class="num"><b>33.5x</b></td><td>有一天 lift=0 ⚠</td></tr>
+<tr><td>r5_cont</td><td class="num">61</td><td class="num">9.9%</td><td class="num">6.6x</td><td class="num">2.3%</td><td class="num">11.2x</td><td>—</td></tr>
+<tr><td>r10_cont</td><td class="num">39</td><td class="num">9.1%</td><td class="num">6.1x</td><td class="num">1.9%</td><td class="num">9.3x</td><td>—</td></tr></table>
+<p class="kv">延续也真实但反转在 5-10s 主导；r10_rev 是全研究最高 lift20 但带一天死日，r5_rev 是稳健版。与 micro1/sprx3/hkburst 共燃 ≈0，<b>真增量</b>。PF maker 用途：反转方向 = 被碾方向的对面，理论上支持单边防护（见 §11，实际不稳）。</p></div>
+
+<div class="sig"><h4>r1_cont / r1_rev — 1s 动量（双方向都中） <span class="badge b-t2">Tier2</span></h4>
+<div class="def">|r1| ≥ 1% 分位；cont 方向=sign(r1)，rev 反向</div>
+<p class="kv">298 次/天：cont 6.1x/11.5x，rev 4.6x/9.7x——两个方向都显著 → <b>1s 警报是"正在大动作中"的价格版 hk_burst</b>，方向价值弱。适合触发双边拉宽而非选边。</p></div>
+
+<div class="sig"><h4>sr1/sr5 — 现货动量 <span class="badge b-weak">WEAK</span></h4>
+<p class="kv">spot r1 2.5x/3.5x、r5 2.2x/3.5x；反转版 1.9-2.7x。perp 已包含其信息，无 lead-lag 增量（与 x_spotlead 结论一致）。</p></div>
+
+<div class="sig"><h4>x_spotlead / x_okxlead — 跨所 lead-lag <span class="badge b-weak">WEAK</span></h4>
+<div class="def">现货/OKX 2 bin 内移动 ≥$3 且 perp 未动 → 赌 perp 跟随</div>
+<p class="kv">1.9x。queue-race 报告"OKX 领先 BN 前 1s 仅 0.8bp，互相关≈0"的独立复现。</p></div>
+
+<div class="sig"><h4>x_basis — perp-spot 基差偏离 <span class="badge b-weak">WEAK</span></h4>
+<div class="def">basis = mid_perp − mid_spot，减 10 分钟滚动中位，|偏离| ≥ $8</div>
+<p class="kv">1.2-1.5x。跨所价差收敛太慢，够不上 2s/§12 的靶子。</p></div>
+
+<div class="sig"><h4>dobi_z — perp-spot OBI 差分 z 分数 <span class="badge b-weak">WEAK（报告判决复现）</span></h4>
+<div class="def">d = obi1_perp − obi1_spot；z = (d − roll_med10min)/(1.4826·roll_MAD)；|z| ≥ 3</div>
+<p class="kv">660 次/天，quiet 3.9x/4.7x，反向死（0.83x）。queue-race 报告"perp-spot OBI 差分 z 无效"——本口径下略好于无效但远够不上部署。</p></div>
+
+<h2 id="obi">7. 信号总账 D：OBI 家族（跨所，全部弱）</h2>
+<table>
+<tr><th>信号</th><th>定义</th><th>警报/天</th><th>quiet lift12/20</th><th>反向</th><th>判定</th></tr>
+<tr><td>s_obi30/50</td><td>现货 L1 量失衡 |obi|≥0.3/0.5</td><td class="num">6,458-6,786</td><td class="num">1.6-1.7x / 1.8x</td><td class="num">≤1.05x</td><td><span class="badge b-weak">WEAK 不可逆向</span></td></tr>
+<tr><td>k_obi30</td><td>OKX L1 失衡 |obi|≥0.3</td><td class="num">6,545</td><td class="num">1.85x / 2.2x</td><td class="num">0.74x</td><td><span class="badge b-weak">WEAK</span></td></tr>
+<tr><td>k_obiflip</td><td>OKX obi 2s 穿越 ±0.2</td><td class="num">4,116</td><td class="num">2.1x / 2.2x</td><td class="num">0.90x</td><td><span class="badge b-t2">Tier2 边缘</span></td></tr>
+<tr><td>k_obi5_30</td><td>OKX 5 档失衡</td><td class="num">6,545</td><td colspan="2">与 k_obi30 逐位完全相同</td><td><span class="badge b-art">无增量</span></td></tr>
+<tr><td>pf_obi30</td><td>PF up 盘 obi≥0.3（+550ms 对齐）</td><td class="num">6,956</td><td class="num">1.3x / 1.6x</td><td class="num">1.16x</td><td><span class="badge b-weak">WEAK</span></td></tr>
+</table>
+<p class="kv">OBI <b>level</b> 型信号（极端失衡）整体弱且<b>均不可逆向</b>——"被堆的一侧会被打穿"的逆向故事不成立，失衡只是状态不是事件。有预测力的是失衡的<b>变化</b>（obiflip/obimom/drain），不是水平。</p>
+
+<h2 id="pf">8. 信号总账 E：PF 侧信号（整体信息薄）</h2>
+<table>
+<tr><th>信号</th><th>quiet lift12/20</th><th>判定</th></tr>
+<tr><td>pf_flow5s/10s — PF 成交流（up 压力净额 ≥100/150 股）</td><td class="num">1.2-1.4x</td><td><span class="badge b-dead">DEAD</span></td></tr>
+<tr><td>pf_bigtrade — PF 单笔 ≥400 股（方向=up 压力）</td><td class="num">~1.3x</td><td><span class="badge b-dead">DEAD</span></td></tr>
+<tr><td>pf_ti300 — PF 自带 300s 不平衡极端</td><td class="num">1.07x / 1.19x（反向 1.16x/1.32x，噪声）</td><td><span class="badge b-dead">DEAD</span></td></tr>
+<tr><td>hk_pf5 — PF 成交 Hawkes（τ=5s，99.5% 分位）</td><td class="num">1.32x / 1.93x</td><td><span class="badge b-dead">DEAD</span></td></tr>
+</table>
+<p class="kv">结构性原因：PF 盘对 CEX 事件滞后 ~0.55s，等 PF 自己的流看到时 CEX 已 price-in。<b>PF 流的真正价值是事后取证（谁在碾谁），不是预测</b>（fills_signals 结论：7 个特征家族全部平坦，"聪明地址"alpha 是幻觉——train lift20 4.4x → test 0.47x）。</p>
+
+<h2 id="cond">9. 信号总账 F：时间条件</h2>
+<div class="sig"><h4>时段（UTC 小时 / 四会话） <span class="badge b-art">本数据集不可用</span></h4>
+<p class="kv">perp feed 按天整块掉线（11-27 缺 2h、12-03 缺 58%、12-05 缺 7h 等），keep 过滤以 perp 为准 → 每个小时混入不同"干净天"子集，quiet 基率 0.16%-2.9% 的 18 倍"小时效应"是覆盖率差异。14-16 UTC 曾现 OBI 信号 8-16x lift = 近零基率伪影。<b>robust 结论仅剩：sprx3 四会话 4.6-7.3x 全为正（美盘最好 7.3x）</b>。干净的时间段分析需覆盖率完整的录制。</p></div>
+<div class="sig"><h4>t-into-slot（秒进 5 分钟窗口，gamma 代理） <span class="badge b-dead">FLAT</span></h4>
+<div class="def">tslot = t mod 300，5 个 60s 桶；检验 quiet 基率与 any-tier 提升是否随 slot 内时间变化</div>
+<p class="kv">quiet base12 各桶 1.45%-1.77%（平）；any_micro1 6.8-12.9x、any_sprx3 5.2-7.5x、any_hkburst ~4x <b>每个桶都站得住</b>。CEX 跳跃风险在 slot 内不聚集 → <b>防 CEX jump 的 guard 全天均匀武装即可，无需尾盘加码</b>（queue-race 报告的"B0 最后 60s 门限减半"是 PF slot gamma 动力学，不同靶子；本结果不否定 PF 结算钉扎风险）。</p></div>
+
+<h2 id="stack">10. 分层防御栈与样本内外验证</h2>
+<p class="kv">把全部方向信号按预测力与预算分四层（any-direction 口径，maker 拉双边）：</p>
+<table>
+<tr><th>层</th><th>成员</th><th>动作</th><th>警报/天(quiet)</th></tr>
+<tr><td>T1</td><td>any_micro1（|micro|≥$1）</td><td><b>全撤</b></td><td class="num">14</td></tr>
+<tr><td>T2</td><td>any_sprx3 + any_r5 + any_r10</td><td><b>双边拉宽</b></td><td class="num">~240</td></tr>
+<tr><td>T3</td><td>any_hkburst（λ 双边 ≥99.5%）</td><td>双边拉宽（全 regime 武装）</td><td class="num">56</td></tr>
+<tr><td>T4</td><td>any_obiflip + any_drain30</td><td>高预算软信号</td><td class="num">~8,000</td></tr>
+</table>
+<p class="kv">层内 5s 抑制。共燃 Jaccard（quiet）：r5-r10 0.23（嵌套同类）、obiflip-drain30 0.29-0.32、hk_burst-r5 0.09，<b>其余全部 ≤0.09 → 各层互为增量</b>。OR 混合被否（ noisy leg 主导稀释）。</p>
+
+<h3>10.1 逐层增量精度（quiet；incr = ±10s 内无更高层警报）</h3>
+<table>
+<tr><th>层</th><th>split</th><th>警报/天</th><th>prec12 (lift)</th><th>prec20 (lift)</th></tr>
+<tr><td>T1</td><td>dev → holdout</td><td class="num">11.6 → 18.0</td><td class="num">14.8% (8.7x) → <b>27.8% (11.7x)</b></td><td class="num">4.9% (24x) → <b>9.3% (27x)</b></td></tr>
+<tr><td>T2</td><td>dev → holdout</td><td class="num">147 → 178</td><td class="num">9.8% (5.8x) → 18.6% (8.3x)</td><td class="num">2.1% (10.7x) → 5.1% (16.1x)</td></tr>
+<tr><td>T3 incr</td><td>dev → holdout</td><td class="num">13.9 → 9.4</td><td class="num">9.3% (9.1x) → 6.4% (4.8x)</td><td class="num">1.0% (9.4x) → 2.1% (15.6x)</td></tr>
+<tr><td>T4 incr</td><td>dev → holdout</td><td class="num">5,999 → 3,694</td><td class="num">2.5% (2.1x) → 6.7% (3.4x)</td><td class="num">0.2% (1.8x) → 0.8% (3.2x)</td></tr>
+</table>
+<p class="kv"><b>没有一层样本外死掉，T1/T2 反而更强 → 栈结构泛化</b>（DEV=11/24-11/30，HOLDOUT=12/01-12/07；阈值与 quiet 定义按日相对，样本外检验的是结构本身）。</p>
+
+<h3>10.2 合并去重流</h3>
+<table>
+<tr><th>regime</th><th>阈值</th><th>split</th><th>警报/天</th><th>精度</th><th>召回（事件前 2s 内有警报）</th></tr>
+<tr><td>quiet</td><td>$12</td><td>dev → holdout</td><td class="num">6,695 → 4,516</td><td class="num">3.1% → 8.3%</td><td class="num"><b>43.7% → 45.4%</b></td></tr>
+<tr><td>quiet</td><td>$20</td><td>dev → holdout</td><td class="num">6,695 → 4,516</td><td class="num">0.40% → 1.30%</td><td class="num"><b>46.2% → 47.9%</b></td></tr>
+<tr><td>all</td><td>$12</td><td>dev → holdout</td><td class="num">14,438 → 11,749</td><td class="num">11.4% → 25.0%</td><td class="num">44.2% → 45.7%</td></tr>
+</table>
+<p class="kv">逐日精度 0.4%-25%（平静周末 vs 12/03 崩盘后高波动）——差异来自市场 regime，生产必须保持按日分位数自适应（当前设计如此）。</p>
+
+<h2 id="pnl">11. PnL 反事实回测（核心问题：这套系统值多少钱）</h2>
+<p class="kv"><b>方法</b>：QB/Emos 真实链上 maker 成交（12 天，33.8 万笔；QB 22.1 万笔），10 秒 prob-mid markout；反事实 = 跳过成交前 C 秒内有警报的成交。节省 = −被跳成交的 markout 合计（已含机会成本：被跳掉的盈利单计负）。<b>上界声明</b>：假设撤单必成功（实际反应 300-500ms）、不建模替代成交——queue-race 真队列模型证明旧 fill 模型此类假设净乐观 +$17.9/天，故以下全部读作乐观上界。</p>
+<p class="kv">QB 基线流血（10s markout）：<b>dev -$5.2k/天，holdout -$8.2k/天</b>。大亏单（≤-$10）占全部成交 5.3%，却贡献 -$320k/12天。</p>
+
+<h3>11.1 双侧跳过（警报不论方向，双边都撤）</h3>
+<table>
+<tr><th>C</th><th>who</th><th>split</th><th>跳过分层</th><th>跳过率</th><th>毛节省/天</th><th>机会成本/天</th><th><b>净节省/天</b></th><th>流血改善后</th></tr>
+<tr><td>2s</td><td>QB</td><td>dev</td><td>T1</td><td class="num">53 单/天</td><td class="num">$110</td><td class="num">$64</td><td class="num">+$46</td><td class="num">-5,175（0.9%）</td></tr>
+<tr><td>2s</td><td>QB</td><td>dev</td><td>T1-2</td><td class="num">698 单/天</td><td class="num">$1,368</td><td class="num">$1,145</td><td class="num">+$223</td><td class="num">-4,998（4.3%）</td></tr>
+<tr><td>2s</td><td>QB</td><td>holdout</td><td>T1-2</td><td class="num">772 单/天</td><td class="num">$1,527</td><td class="num">$1,549</td><td class="num"><b>-$22</b></td><td class="num">≈0</td></tr>
+<tr><td>2s</td><td>QB</td><td>dev</td><td>T1-4</td><td class="num">39% 单量</td><td class="num">$15,852</td><td class="num">$14,035</td><td class="num"><b>+$1,816</b></td><td class="num">-3,405（35%）</td></tr>
+<tr><td>2s</td><td>QB</td><td>holdout</td><td>T1-4</td><td class="num">26% 单量</td><td class="num">$12,440</td><td class="num">$10,656</td><td class="num"><b>+$1,784</b></td><td class="num">-6,461（22%）</td></tr>
+</table>
+<ul>
+<li>净节省 dev≈holdout（$1,816 vs $1,784）——估计稳定，<b>稳定地微弱</b>；毛节省的 ~89% 被机会成本吃掉。</li>
+<li>C=10s 全毛毯"接近打平"（dev -$115/天）是<b>跳过 96.6% 成交量=不交易</b>的假象，不可读作成功。</li>
+<li>逐日净节省符号不稳（T1-2 有 4/11 天为负）——选择性防御日级别都靠不住。</li>
+</ul>
+
+<h3>11.2 单边跳过（只撤信号指向的受威胁侧）——检验方向价值</h3>
+<table>
+<tr><th>C</th><th>who</th><th>split</th><th>模式</th><th>跳过/天</th><th>净节省/天</th></tr>
+<tr><td>2s</td><td>QB</td><td>dev</td><td>双侧</td><td class="num">7,971</td><td class="num">+$1,707</td></tr>
+<tr><td>2s</td><td>QB</td><td>dev</td><td>单边（威胁侧）</td><td class="num">3,861</td><td class="num">+$1,929（+13%）</td></tr>
+<tr><td>2s</td><td>QB</td><td>holdout</td><td>双侧</td><td class="num">5,324</td><td class="num">+$2,200</td></tr>
+<tr><td>2s</td><td>QB</td><td>holdout</td><td>单边</td><td class="num">2,594</td><td class="num"><b>+$1,648（-25%）</b></td></tr>
+</table>
+<p class="kv"><b>判决：单边不比双侧好，且样本外更差</b>（dev +13% vs holdout -25%）；反边（anti）跳过在多个格子为正（如 QB holdout T1-2 anti +$244）——<b>信号方向传不到"PF maker 哪侧被碾"</b>（与 hk_burst 方向≈随机、PF 盘滞后 0.55s、PF slot 自身动力学一致）。方向型防护此路不通，剩余可做只剩 any-direction 拉宽/全撤。</p>
+
+<h3>11.3 为什么净效果薄：基率问题 + 主战场错配</h3>
+<ul>
+<li>被预警的<b>普通</b>成交 markout 与未被预警的完全相同（-0.008 vs -0.008/股，dev）；逆选全在 5% 尾部（大亏单 -0.27/股）。警报在近单粒度区分不了好坏单——跳过 = 按比例抽走好坏单。</li>
+<li>T1-2 只覆盖大亏单的 ~5%：栈的主战场是 ≥$12 jump，<b>而 QB 84.6% 的流血是 sub-$12 渐进漂移</b>（§12）。打得到的地方不是流血的地方。</li>
+<li>与 queue-race 终局报告闭环：盘中逆选 = 信息，是结构性的；"更快的逃跑"边际收益≈0%；真队列模型下 B0c 做市 -$5.9/天翻不了正。</li>
+</ul>
+
+<h2 id="forensic">12. 逐笔取证：QB 流血解剖（前置研究，12 天）</h2>
+<ul>
+<li>QB 12 天大亏单（≤-$10）<b>-$301k</b>（11,830 笔）；其中仅 <b>15.4% 由 jump 造成</b>（perp ≥$8/2s 逆向），<b>84.6% 是非 jump 渐进漂移</b>（10,016 笔）。Emos 同构（15.9% / 84.1%）。</li>
+<li>perp_fwd_against 中位数 = $0（所有成交类别）——大亏单也 mostly 不是"被大 jump 碾"，是千刀万剐的 sub-jump 漂移；p75 才 $4.4。</li>
+<li>就算完美的 jump 预警：2s 前窗覆盖率 39%（+5s 缓冲 54%）；非 jump 覆盖 24%/42%。<b>jump 信号系统救不了 maker 流血</b>。</li>
+<li>可行动项排序：① <b>age guard</b>——亏损随挂单时长升级，180-289s 账龄贡献 -$120k / 大亏$435k；② 硬信号 jump guard 近乎免费省 ~6%（~$18k/12天）；③ 非 jump 流血只能靠 inventory/宽度控制或换 15m 市场（宽价差、慢节奏）。</li>
+<li>fills 信号七家族（flow/topshare/big/nonfile/burst/makerhit/informed-addr）全部平坦；"聪明地址" train lift20 4.4x → test 0.47x = 幻觉。<b>链上对手方信息的用途是事后取证不是预测</b>。</li>
+</ul>
+
+<h2 id="verdict">13. 总判决与部署建议</h2>
+<table>
+<tr><th>用途</th><th>建议</th><th>依据</th></tr>
+<tr><td>CEX jump 预警（任何需要"2 秒前知道要大动"的系统）</td><td><span class="badge b-good">可用</span> T1 全撤 / T2+T3 双边拉宽，全天均匀武装（slot 内不聚集）</td><td>§4-§10，样本外不衰减</td></tr>
+<tr><td>PF 5m 盘中做市 PnL 拯救</td><td><span class="badge b-dead">不可用</span> 净改善 0-35%，无法改变结构性亏损</td><td>§11，§12</td></tr>
+<tr><td>方向性/选边防护</td><td><span class="badge b-dead">不可用</span> 方向传不到 PF 被碾侧（单边 dev/holdout 矛盾）</td><td>§11.2</td></tr>
+<tr><td>时间段/session 调参</td><td><span class="badge b-art">禁用</span> 本数据集覆盖率污染；仅 sprx3 全天稳定</td><td>§9</td></tr>
+<tr><td>盘中做市唯一出路</td><td><span class="badge b-good">盘前锁对</span>（queue-race 报告，与本文独立互洽）</td><td>终局报告 §0/§6</td></tr>
+</table>
+<div class="card"><b>给工程实现的三条硬规矩</b><br>
+① 任何 recorder 派生列先验证更新语义（本案 70% 重复 ts + 部分更新存储差点毁掉整个挖掘轮）；<br>
+② gl() 采样必须加 staleness 过滤（&gt;3s 记 NaN），掉线区块整体剔除；<br>
+③ 分日稳定性（lift12_min / 逐日符号）优于合并均值——k_ti30"反向"与 14-16h"高 lift"两个伪发现都是合并均值造的孽。</div>
+
+<h2 id="repro">14. 复现与产物索引</h2>
+<p class="kv">全部脚本在仓库 <code>code/</code> 目录；数据产物（CSV/npz 摘要）在 <code>data/</code>；研究日志（每日原始记录）在 <code>notes/premove_README.md</code>。原始行情数据在 Mac <code>~/trading/data/raw/</code>（不在仓库内，~100GB 级），链上 fills 在 Mac <code>/Volumes/ARCHIVE/scratch/obi_tlx/fills</code>。</p>
+<table>
+<tr><th>产物</th><th>生成脚本</th><th>内容</th></tr>
+<tr><td>extra_all.csv / extra_by_hour.csv</td><td>extra_signals.py + hour_agg2.py</td><td>Hawkes/OBI/时间段 全信号评估（round 1）</td></tr>
+<tr><td>extra2_all.csv / extra2_by_tslot.csv</td><td>extra2_signals.py</td><td>动量反转/dobi_z/k_obi5/slot 内时间（round 2）</td></tr>
+<tr><td>anydir（报告 §10 表）</td><td>anydir_signals.py</td><td>全方向口径精度</td></tr>
+<tr><td>stack3_tiers.csv / stack3_combined.csv</td><td>stack_eval3.py</td><td>分层栈 dev/holdout（staleness 过滤版）</td></tr>
+<tr><td>stack_alerts_slim.npz / stack_alerts_signed.npz</td><td>alerts_dump.py / alerts_dump_signed.py</td><td>分层警报 bin（双向/带符号）</td></tr>
+<tr><td>maker_fills.pkl（本地，61MB）</td><td>forensic.py</td><td>五 maker 逐笔 + 时钟对齐 + markout</td></tr>
+<tr><td>PnL 表（§11）</td><td>pnl_stack2.py / pnl_sided.py</td><td>双侧/单边跳过反事实</td></tr>
+</table>
+<p class="kv">评估框架常量：<code>BINW=0.1s, W=20 (2s前向), SUP=50 (5s抑制), THRS=$12/$20, quiet=60s RV&lt;当日中位, SPOT_SHIFT=+50ms, PM2PERP=+550ms, MAXSTALE=3s</code>。DEV=20261124-1130，HOLDOUT=20261201-1207（PnL 部分因 fills 覆盖至 12-05，holdout=5 天）。</p>
+
+<footer>
+研究周期 2026-12-06 ~ 12-08 · 前置研究：queue-race 终局报告（2026-12-07，Downloads/pf_queue_race_report_20261207.html）· 回测纪律沿用该报告：DEV/HOLDOUT 切分、按日聚类、基率先行、前视强制第一关（本报告 §1.2 的 staleness 过滤即该教训的直接应用）· 报告生成 2026-12-08。
+</footer>
+</div>
+</body>
+</html>
