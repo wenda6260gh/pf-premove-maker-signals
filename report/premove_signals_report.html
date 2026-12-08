@@ -73,7 +73,8 @@ code{background:#111826;padding:1px 5px;border-radius:4px;font-size:12.5px}
 <a href="#pnl">11. PnL 反事实（修正会计口径，含单边/双边）</a><br>
 <a href="#forensic">12. 逐笔取证（修正口径）</a><br>
 <a href="#verdict">13. 总判决与部署建议</a><br>
-<a href="#repro">14. 复现与产物索引</a>
+<a href="#repro">14. 复现与产物索引</a><br>
+<a href="#sim">15. 自己的做市模拟（真队列引擎）</a>
 </div>
 
 <h2 id="method">1. 数据与方法</h2>
@@ -275,6 +276,22 @@ code{background:#111826;padding:1px 5px;border-radius:4px;font-size:12.5px}
 ② gl() 采样必须 staleness 过滤（&gt;3s 记 NaN）；<br>
 ③ 合并均值必须配逐日稳定性检查（两个伪发现都是均值造的孽）；<br>
 ④ <b>链上成交的方向字段以价格距离验证为准</b>（mside vs tside：原子双边结构里 tside 不可用作 maker 方向；px 是否已归一用 |px−mid_up| vs |px−(1−mid_up)| 判定）。</div>
+
+
+<h2 id="sim">15. 自己的做市模拟（真队列引擎 × 防御栈，2026-12-08）</h2>
+<p class="kv">引擎：queue-race 系真队列成交模型（engine2 家族，决策在 PF BBO 事件、成交按队列晋升+穿越记账）。窗口：2026-12-01 全日 288 slots——<b>唯一同时满足"全档快照（队列重建）+ 信号栈警报"的重叠日</b>（引擎 BN 网格原覆盖至 11-05，本次用 11-24 后的 ms 录制扩展到 12-02，11/05-11/23 为 NaN 空洞；基线量级与终局报告 B0c 分解同尺度，视为 sanity 通过，但单日+拼接网格，读作方向性证据）。</p>
+<table>
+<tr><th>配置（v4 参数：delta=0.04s, ladder=2, size=10/侧）</th><th>成交股数</th><th>价差捕获 ¢/股</th><th>逆向选择 ¢/股</th><th>尾部 ¢/股</th><th><b>日 PnL</b></th></tr>
+<tr><td>base（无 guard）</td><td class="num">71,771</td><td class="num">+1.19</td><td class="num">-4.54</td><td class="num">-0.20</td><td class="num"><b>-$2,544</b></td></tr>
+<tr><td>guard=双边（警报双撤+5s 冷却）</td><td class="num">43,114</td><td class="num">+1.42</td><td class="num">-6.57</td><td class="num">+0.09</td><td class="num"><b>-$2,185（+359）</b></td></tr>
+<tr><td>guard=单边（只撤受威胁侧）</td><td class="num">59,751</td><td class="num">+1.25</td><td class="num">-4.92</td><td class="num">+0.13</td><td class="num"><b>-$2,115（+428）</b></td></tr>
+</table>
+<ul>
+<li><b>答案：不能挣钱。</b>三配置全亏；逆向选择（-4.5~-6.6¢/股）是价差捕获（+1.2-1.4¢/股）的 3-5 倍——与终局报告"逆选=信息、做市商整体倒贴"同构。</li>
+<li>guard 减损 +$360~430/天（单边略优），<b>无法接近填平缺口</b>；量级与 §11.3 修正后 fill-skip 反事实（单边 +$0.5~0.9k/天）一致——两种独立方法互证。</li>
+<li>双边 guard 的 adv 反而恶化到 -6.57¢/股：砍掉成交量里相对好的部分，留下的成交更毒——<b>再次印证部署形态必须单边</b>。</li>
+<li>历史坐标（昨日已跑，今天从磁盘复核）：tick 版 10ms 延迟 2 天 -$346/天（0/2 正日）；1s 网格版 +$1.07/天（噪声）；B0c 真队列 78 天 -$5.9/天；S 轨 46 轮后关线。</li>
+</ul>
 
 <h2 id="repro">14. 复现与产物索引</h2>
 <table>

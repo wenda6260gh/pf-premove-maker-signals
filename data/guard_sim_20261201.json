@@ -1,0 +1,44 @@
+{
+ "base": {
+  "slots": 288,
+  "slots_traded": 288,
+  "pnl_total": -2543.9,
+  "pnl_per_slot": -8.833,
+  "c_per_share": -3.545,
+  "shares": 71771.0,
+  "maker_sh": 71771.0,
+  "n_events": 7668,
+  "n_guard_events": 0,
+  "capture_cps": 1.189,
+  "adv_cps": -4.535,
+  "late_cps": -0.199
+ },
+ "guard_both": {
+  "slots": 288,
+  "slots_traded": 288,
+  "pnl_total": -2184.6,
+  "pnl_per_slot": -7.585,
+  "c_per_share": -5.067,
+  "shares": 43114.0,
+  "maker_sh": 43114.0,
+  "n_events": 4569,
+  "n_guard_events": 45663,
+  "capture_cps": 1.416,
+  "adv_cps": -6.569,
+  "late_cps": 0.087
+ },
+ "guard_sided": {
+  "slots": 288,
+  "slots_traded": 288,
+  "pnl_total": -2115.2,
+  "pnl_per_slot": -7.344,
+  "c_per_share": -3.54,
+  "shares": 59751.0,
+  "maker_sh": 59751.0,
+  "n_events": 6371,
+  "n_guard_events": 45663,
+  "capture_cps": 1.251,
+  "adv_cps": -4.916,
+  "late_cps": 0.125
+ }
+}
