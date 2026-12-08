@@ -191,3 +191,32 @@ pull always succeeds, no replacement-fill modeling (queue-race real-queue model 
   adverse selection is structural.
 - Possible remaining lever: SIDED skip (skip only signal-threatened side, keep other side) — halves opp cost by
   construction; but burst-signal direction is ~random (fwd=rev), only r5_rev/sprx3 carry direction. Untested.
+
+## PF books25-native signals (pf25_*.py) — 2026-12-08, "用 PF 全量盘口找逆选防御"
+Data: books25 全量 25 档 Up 簿 (81 天 20260805-20261201, ~12 upd/s, 196MB/d) -> pf25_features.py
+抽 1s 特征 (staleness>3s NaN; 价类单位=分): mid/spr/microdev/obi1-5/near-depth/L1sz/1s差分/mom1/mom5/
+thru(穿透计数)/flow(L1缩量代理)/age + 标签 maxup/dn 2s/5s fwd。**事故与修复**: 标签首次抽取 mid 已 ×100
+为分, mom/label 又 ×100 -> 全线放大 100 倍 (base any2>=10c 假值 63%); Mac 重抽 81 天后修复
+(08-05 实测 P>=10c=3.2%)。标签有效性=前向窗每秒 age<=3s (防 60s 沉默后一跳算进 2s); lift 按
+(day x 30s secbin) cell 基率算 (吸收 slot 内 gamma 递增)。挖 18 天: DEV=12d 8-10 月, HOLDOUT=11 月 5d+12/01。
+### PF 原生信号结果 (quiet, thr10-50c)
+- **pf_sprx5 (PF 价差>=5x 日中位): 明星**。dev lift 2.5-3.7x, holdout 7.1x (thr10 any2), all-regime
+  5.6x, 38-89/d, prec 38%。机制=其他 maker 跳前撤单 (与 CEX sprx3 同源但在 PF 簿上更强)。pf_sprx3:
+  dev 2.2-2.8x, holdout 3.4-4.2x, 175/d。
+- pf_mom1/mom5 (PF mid 动量=进行中): dev 2.1-3.5x, holdout 2.3-3.0x, 中等, 双向同效。
+- 弱/不稳: depletion/dnear/thru (机制对, 1s 粒度 lift 仅 holdout 2-2.6x, dev 1-2x), flow~2-3x holdout,
+  obi level dev/holdout 不一致, mom5_rev dev=0 holdout=9.4x = 12/01 行情产物 (fragile)。
+### 共烧 (12/01, perp-clock, ±10s): T5 65% 被 CEX 覆盖, T6 60%; **方向一致率仅 40-54%**
+(PF 簿信号是 any-dir 威胁而非方向预测); T5 未覆盖警报 prec10 仍 44% (n=18) -> 有独立信息。
+### guard_sim2 (12/01, 288 slots, 修 ask 分支转写 bug 后基线 -$2,994/d)
+base -2994 | CEX both -2434 (+560) | CEX sided -2626 (+369) | **PF sided -2806 (+189)** | PF both -2747 (+247)
+| CEX+PF sided -2445 (+549 vs base, +180 vs CEX sided, +0 vs CEX both)。
+逐笔分解 (base fills, mo=60s 公允价 markout): PF 覆盖 11.3% 成交但专挑坏成交 (mo -0.618 vs 未覆盖
+-0.282/fill); CEX+PF 合计覆盖 54.2%, 未覆盖仍 -0.443/fill; 尾部 (mo<=-$1, 3,239 笔) 覆盖 50.7%。
+### 结论
+PF 订单簿变化有真实独立信号 (sprx5 最强), 但 1s 动作粒度+0.55s 盘口滞下: 单用 +$190-250/d (基线 6-8%),
+叠 CEX 无增量 (CEX 更快看到同一事件); 剩余 ~46% 成交/49% 尾部逆选是结构性 sub-jump drift, jump 通道
+信号解决不了 (与 forensic/pnl_stack 结论一致)。方向符号不可靠 -> PF 层更适合双边拉宽而非单边撤。
+下一步杠杆 (正交于信号): age guard (180s+ 仓位恶化, forensic 已证), 宽度/库存控制, 100ms 动作粒度。
+Outputs: ~/research_notes/pf25/ (feat npz 18d, pf25_mine.csv, pf25_summary.csv, stack_alerts_merged.npz,
+guardsim2_fills_base.parquet); Mac: ~/trading/research/pf25/*.npz (81d), premove/guard_sim2_20261201.json。

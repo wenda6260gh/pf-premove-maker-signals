@@ -1,0 +1,8 @@
+n=9248 adverse(mo<0)=56.7%  total_mo=$-2961
+CEX(1-4): cover all fills 48.8% | cover adverse 46.6% | mo|cov=$-623 (-0.138/fill) mo|uncov=$-2338 (-0.494/fill)
+PF(5-6): cover all fills 11.3% | cover adverse 11.5% | mo|cov=$-644 (-0.618/fill) mo|uncov=$-2316 (-0.282/fill)
+either: cover all fills 54.2% | cover adverse 52.7% | mo|cov=$-1086 (-0.216/fill) mo|uncov=$-1875 (-0.443/fill)
+tail(mo<=-$1): n=3239
+  CEX: cover tail 42.5%
+  PF: cover tail 14.9%
+  either: cover tail 50.7%
