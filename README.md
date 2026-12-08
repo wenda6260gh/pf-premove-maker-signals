@@ -3,7 +3,11 @@
 Polymarket BTC up/down 5 分钟市场的 CEX 侧跳跃预警系统研究：信号挖掘 → 分层防御栈 → 样本内外验证 → PnL 反事实回测。
 
 **给 Nicole 的导读**：直接打开 [`report/premove_signals_report.html`](report/premove_signals_report.html)（自包含单文件，浏览器打开即可）。
-核心结论：**信号是真的（样本外不衰减），但对盘中做市 PnL 的净改善微薄（每天 ~$0~1.8k，对 QB 每天 -$5~-8k 的流血），根因是逆选住在尾部且主战场错配**——与 queue-race 终局报告"盘中逆选是结构性的"互洽。
+**v2 勘误（重要）**：v1 的方向会计有误（用 tside 推断 maker 方向，而该市场大量原子双边成交中 tside 不代表 maker 方向；正确字段是 mside），v1 的全部 maker-PnL 结论作废。v2 修正后：
+① 信号栈结论不变且不受影响的（挖掘/分层栈/样本外稳定）；
+② 两大 maker 本身在盈亏线上方：QB 结算 +$2.3k/天(dev)，Emos 做市腿 ≈ -$1k/天接近打平；
+③ **防御栈单边版（只撤受威胁侧）对两家一致正贡献 +$0.5~0.9k/天（Emos dev 砍掉 66% 做市腿亏损），双边毛毯伤 informed maker——deploy 必须单边**。
+勘误详情与字段验证方法见报告头部红色 errata 框。
 
 ## 目录
 
@@ -34,5 +38,6 @@ Polymarket BTC up/down 5 分钟市场的 CEX 侧跳跃预警系统研究：信�
 1. BN perp depth recorder ~70% 重复时间戳、只存变化档（L2-L5 列是 artifact）——任何派生列先验证更新语义。
 2. 采样必须做 staleness 过滤（bin 时间 − 最后行时间 > 3s 记 NaN）；gl() 前向填充会把掉线伪装成"盘口冻结"。
 3. 合并均值会制造伪发现（k_ti30"反向"、14-16h"高 lift"均是）——永远看逐日稳定性。
+4. 链上成交的方向字段必须用价格距离验证（|px−mid_up| vs |px−(1−mid_up)|）；原子双边结构里 tside 不是 maker 方向（mside 才是）。
 
 *研究周期 2026-12-06 ~ 12-08。前置报告：pf_queue_race_report_20261207（盘中做市判死，盘前锁对为唯一幸存者）。*
